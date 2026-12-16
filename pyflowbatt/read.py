@@ -11,6 +11,9 @@ def read_to_bdf(file: str | Path) -> pd.DataFrame:
         import yadg  # noqa: PLC0415
 
         df = yadg.extractors.extract("eclab.mpr", file).to_dataset().to_dataframe().reset_index()
+        if len(df) <= 1 and len(df.columns) <= 3:  # always uts and two uncertainty cols
+            msg = f"{Path(file).name} has no data points"
+            raise ValueError(msg)
         cols = set(df.columns)
         if not ({"I", "<I>"} & cols):
             if ({"dq", "dQ"} & cols) and "uts" in cols:
