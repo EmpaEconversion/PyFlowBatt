@@ -52,38 +52,40 @@ def analyse(
     min_r2: float = MIN_R2,
 ) -> tuple[pd.DataFrame, pd.DataFrame, float | None]:
     """Analyse cyclic voltammetry data, find capacitance from scan-rate vs current difference."""
+    v_col = "Set Voltage / V" if "Set Voltage / V" in df.columns else "Voltage / V"
     results = []
     cycle = 1
-    df["Scan rate / V s⁻¹"] = 0.0
+    dv = df[v_col].groupby(df["Cycle Count / 1"]).diff()
+    dt = df["Unix Time / s"].groupby(df["Cycle Count / 1"]).diff()
+    rate = np.nan_to_num(dv / dt)
+    df["Scan rate / V s⁻¹"] = dv / dt
     df["CV Cycle / 1"] = 0
     full_mask = np.zeros_like(df["Voltage / V"], dtype=bool)
     for group, _gdf in df.groupby("Cycle Count / 1"):
         mask = (
             (df["Cycle Count / 1"] == group)
-            & (df["Voltage / V"] > v_min)
-            & (df["Voltage / V"] < v_max)
+            & (df[v_col] > v_min)
+            & (df[v_col] < v_max)
+            & (rate != 0)
         )
         full_mask = full_mask | mask
         if sum(mask) < 10:
             continue  # Not enough points
 
         # Add scan rate to the original df
-        df.loc[mask, "Scan rate / V s⁻¹"] = np.nan_to_num(
-            df["Voltage / V"][mask].diff() / df["Unix Time / s"][mask].diff()
-        )
         gdf = df[mask]
 
         # Extract some values
         upscan_mask = (
             (gdf["Scan rate / V s⁻¹"] > 0)
-            & (gdf["Voltage / V"] > v_med - v_range)
-            & (gdf["Voltage / V"] < v_med + v_range)
+            & (gdf[v_col] > v_med - v_range)
+            & (gdf[v_col] < v_med + v_range)
         )
         upward_scan_current = np.mean(gdf["Current / A"][upscan_mask])
         downscan_mask = (
             (gdf["Scan rate / V s⁻¹"] < 0)
-            & (gdf["Voltage / V"] > v_med - v_range)
-            & (gdf["Voltage / V"] < v_med + v_range)
+            & (gdf[v_col] > v_med - v_range)
+            & (gdf[v_col] < v_med + v_range)
         )
         downward_scan_current = np.mean(gdf["Current / A"][downscan_mask])
         current_diff = upward_scan_current - downward_scan_current
