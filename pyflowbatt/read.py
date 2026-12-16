@@ -63,6 +63,7 @@ def _mpr_df_to_bdf(df: pd.DataFrame) -> pd.DataFrame:
         "<Ewe>": "Voltage / V",
         "<Ece>": "Voltage / V",
         "Ecell": "Voltage / V",
+        "control_V": "Set Voltage / V",
         "I": "Current / A",
         "<I>": "Current / A",
         "freq": "Frequency / Hz",

@@ -591,6 +591,7 @@ def df_save_bdf(df: pd.DataFrame, filepath: Path, save_format: SAVE_FORMATS = "p
     """Save df to file."""
     if save_format is None:
         return
+    df = df.drop(columns=["Set Voltage / V"], errors="ignore")
     if save_format == "parquet":
         df.to_parquet(filepath.with_suffix(".bdf.parquet"))
         return
