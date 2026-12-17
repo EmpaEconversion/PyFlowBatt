@@ -71,8 +71,6 @@ def analyse(
         full_mask = full_mask | mask
         if sum(mask) < 10:
             continue  # Not enough points
-
-        # Add scan rate to the original df
         gdf = df[mask]
 
         # Extract some values
