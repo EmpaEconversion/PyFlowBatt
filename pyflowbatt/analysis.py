@@ -450,7 +450,7 @@ def check_path_writable(path: Path) -> None:
         probe.touch()
     except OSError as e:
         msg = (
-            f"Cannot write '{path.name}' to {path.parent}: {e}. "
+            f"Cannot write '{path.name}' to {path.parent}: {e.strerror or e}. "
             r"Pick an output folder you have write access to (like documents, avoid C:\.), "
             r"or run as administrator."
         )
