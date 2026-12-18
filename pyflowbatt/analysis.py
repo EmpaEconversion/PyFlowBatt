@@ -591,11 +591,12 @@ def df_save_bdf(df: pd.DataFrame, filepath: Path, save_format: SAVE_FORMATS = "p
     """Save df to file."""
     if save_format is None:
         return
+    df = df.drop(columns=["Set Voltage / V"], errors="ignore")
     if save_format == "parquet":
-        df.to_parquet(filepath.with_suffix(".bdf.parquet"))
+        df.to_parquet(filepath.with_suffix(".bdf.parquet"), index=False)
         return
     if save_format == "csv":
-        df.to_csv(filepath.with_suffix(".csv.parquet"))
+        df.to_csv(filepath.with_suffix(".bdf.csv"), index=False)
         return
     msg = "Format not understood"
     raise ValueError(msg)
@@ -706,7 +707,7 @@ def analyse_sample(
     bdf_suffix = (
         ".bdf.parquet"
         if save_format == "parquet"
-        else (".csv.parquet" if save_format == "csv" else None)
+        else (".bdf.csv" if save_format == "csv" else None)
     )
 
     battinfo_json = None
