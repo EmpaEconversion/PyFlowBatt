@@ -926,7 +926,16 @@ def analyse_sample(
                 fig.savefig(results_dir / f"eis_{tag}.png")
                 plt.close(fig)
                 if params is not None:
-                    eis_res[tag] = params
+                    eis_res[tag] = eis.determined_params(df, params)
+                    undetermined = [
+                        k for k in config.eis_summary_params if k in params.keys() - eis_res[tag]
+                    ]
+                    if undetermined:
+                        logger.warning(
+                            "- EIS fit %s cannot determine %s, leaving out of the summary",
+                            f.stem,
+                            ", ".join(undetermined),
+                        )
                 df["Real Impedance Fit / ohm"] = np.real(Z_fit)
                 df["Imaginary Impedance Fit / ohm"] = np.imag(Z_fit)
                 df_save_bdf(df, results_dir / f"eis_{tag}.x", save_format=save_format)

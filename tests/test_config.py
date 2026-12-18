@@ -2456,7 +2456,7 @@ def test_analyse_sample_summary_reports_every_eis_tag(
     def fake_analyse(_df: object, label: str, **_kwargs: object) -> tuple[dict, np.ndarray]:
         r0 = fitted[label]
         params = {
-            "R0.r": {"value": r0, "err": r0 / 10, "unit": "ohm"},
+            "R0.r": {"value": r0, "err": r0 / 20, "unit": "ohm"},
             "CPE1.alpha": {"value": 0.9, "err": None, "unit": "-"},
         }
         return params, np.array([1 + 1j])
@@ -2469,7 +2469,8 @@ def test_analyse_sample_summary_reports_every_eis_tag(
     def fake_check_model(_model: str, _params: list[str]) -> tuple[dict[str, str], bool]:
         return {"R0.r": "ohm", "CPE1.alpha": "-"}, True
 
-    monkeypatch.setattr(analysis_module, "read_to_bdf", lambda _f: pd.DataFrame({"x": [0]}))
+    df = pd.DataFrame({"Real Impedance / ohm": [10.0], "Imaginary Impedance / ohm": [0.0]})
+    monkeypatch.setattr(analysis_module, "read_to_bdf", lambda _f: df.copy())
     monkeypatch.setattr(analysis_module, "df_save_bdf", lambda *_a, **_k: None)
     monkeypatch.setattr(analysis_module.eis, "analyse", fake_analyse)
     monkeypatch.setattr(analysis_module.eis, "plot", fake_plot)
@@ -2493,7 +2494,7 @@ def test_analyse_sample_summary_reports_every_eis_tag(
         "EIS CPE1.alpha pre-20%SOC / 1",
     ]
     assert df.loc["EIS R0.r pre / Ω", "Value"] == 1.0
-    assert df.loc["EIS R0.r pre / Ω", "Error"] == 0.1
+    assert df.loc["EIS R0.r pre / Ω", "Error"] == 0.05
     assert df.loc["EIS R0.r pre-20%SOC / Ω", "Value"] == 3.0
     assert df.loc["EIS R0.r post / Ω", "Value"] == 2.0
     assert np.isnan(df.loc["EIS R0.r pre-50%SOC / Ω", "Value"])
@@ -2518,7 +2519,7 @@ def test_analyse_sample_leaves_out_rejected_eis_fit(
         max_errors.append(max_fit_error)
         if label == "s_06_PEIS_A":
             return None, np.array([1 + 1j])
-        return {"R0.r": {"value": 1.0, "err": 0.1, "unit": "ohm"}}, np.array([1 + 1j])
+        return {"R0.r": {"value": 1.0, "err": 0.05, "unit": "ohm"}}, np.array([1 + 1j])
 
     def fake_plot(_df: object, _z_fit: np.ndarray, max_fit_error: float) -> tuple:
         import matplotlib.pyplot as plt
@@ -2526,7 +2527,8 @@ def test_analyse_sample_leaves_out_rejected_eis_fit(
         max_errors.append(max_fit_error)
         return plt.subplots()
 
-    monkeypatch.setattr(analysis_module, "read_to_bdf", lambda _f: pd.DataFrame({"x": [0]}))
+    df = pd.DataFrame({"Real Impedance / ohm": [10.0], "Imaginary Impedance / ohm": [0.0]})
+    monkeypatch.setattr(analysis_module, "read_to_bdf", lambda _f: df.copy())
     monkeypatch.setattr(analysis_module, "df_save_bdf", lambda *_a, **_k: None)
     monkeypatch.setattr(analysis_module.eis, "analyse", fake_analyse)
     monkeypatch.setattr(analysis_module.eis, "plot", fake_plot)
@@ -2542,6 +2544,92 @@ def test_analyse_sample_leaves_out_rejected_eis_fit(
     assert summary.loc["EIS R0.r pre / Ω", "Value"] == 1.0
     assert np.isnan(summary.loc["EIS R0.r post / Ω", "Value"])
     assert list(pd.read_excel(xlsx, sheet_name="EIS")["tag"]) == ["pre"]
+
+
+@pytest.mark.parametrize(
+    ("value", "err", "expected"),
+    [
+        (0.1, 0.005, True),
+        (-0.1, 0.005, True),
+        (0.1, 0.02, False),
+        (1e-12, 0.005, False),
+        (1e182, 1e200, False),
+        (0.1, float("inf"), False),
+        (0.1, float("nan"), False),
+        (0.1, None, False),
+    ],
+)
+def test_eis_determined_params_error(value: float, err: float | None, expected: bool) -> None:
+    """Only parameters with a small relative standard error count as determined."""
+    import pandas as pd
+
+    from pyflowbatt import eis
+
+    df = pd.DataFrame({"Real Impedance / ohm": [1.0], "Imaginary Impedance / ohm": [0.0]})
+    params = {"CPE1.q": {"value": value, "err": err, "unit": "-"}}
+    assert bool(eis.determined_params(df, params)) is expected
+
+
+def test_eis_determined_params_extrapolated_resistance() -> None:
+    """Resistances above twice the largest |Z| are dropped however small their error."""
+    import pandas as pd
+
+    from pyflowbatt import eis
+
+    # Largest |Z| is 5, so the limit is 10
+    df = pd.DataFrame(
+        {"Real Impedance / ohm": [1.0, 3.0], "Imaginary Impedance / ohm": [0.0, -4.0]}
+    )
+    params = {
+        "R0.r": {"value": 9.9, "err": 0.01, "unit": "ohm"},
+        "R1.r": {"value": 10.1, "err": 0.01, "unit": "ohm"},
+        "Wo1.z0": {"value": 10.1, "err": 0.01, "unit": "ohm"},
+        "CPE1.q": {"value": 10.1, "err": 0.01, "unit": "ohm^-1*s^alpha"},
+    }
+    assert list(eis.determined_params(df, params)) == ["R0.r", "Wo1.z0", "CPE1.q"]
+
+
+def test_analyse_sample_summary_leaves_out_undetermined_params(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    """An undetermined R2 is blank in the summary, keeping R0 and the full EIS sheet."""
+    import numpy as np
+    import pandas as pd
+
+    from pyflowbatt import analysis as analysis_module
+
+    sample = _write_two_eis_sample(tmp_path / "sample")
+    params = {
+        "R0.r": {"value": 0.1, "err": 0.001, "unit": "ohm"},
+        "R2.r": {"value": 1e182, "err": 1e190, "unit": "ohm"},
+        "L0.l": {"value": 1e-8, "err": 1e-8, "unit": "H"},
+    }
+    units = {k: v["unit"] for k, v in params.items()}
+
+    def fake_plot(*_args: object, **_kwargs: object) -> tuple:
+        import matplotlib.pyplot as plt
+
+        return plt.subplots()
+
+    df = pd.DataFrame({"Real Impedance / ohm": [10.0], "Imaginary Impedance / ohm": [0.0]})
+    monkeypatch.setattr(analysis_module, "read_to_bdf", lambda _f: df.copy())
+    monkeypatch.setattr(analysis_module, "df_save_bdf", lambda *_a, **_k: None)
+    monkeypatch.setattr(
+        analysis_module.eis, "analyse", lambda *_a, **_k: (params, np.array([1 + 1j]))
+    )
+    monkeypatch.setattr(analysis_module.eis, "plot", fake_plot)
+    monkeypatch.setattr(analysis_module.eis, "check_model", lambda *_a: (units, True))
+
+    config = analysis_module.PyFlowBattConfig.load(sample, home=tmp_path / "home")
+    with caplog.at_level(logging.WARNING):
+        analysis_module.analyse_sample(sample, save_format=None, config=config)
+
+    xlsx = sample / "results" / "summary.xlsx"
+    summary = pd.read_excel(xlsx, sheet_name="Summary", index_col=0)
+    assert summary.loc["EIS R0.r pre / Ω", "Value"] == 0.1
+    assert summary.loc["EIS R2.r pre / Ω"].isna().all()
+    assert (pd.read_excel(xlsx, sheet_name="EIS")["R2.r_value"] == 1e182).all()
+    assert "cannot determine R2.r, leaving out" in caplog.text
 
 
 def test_eis_fit_error_relative_to_modulus() -> None:

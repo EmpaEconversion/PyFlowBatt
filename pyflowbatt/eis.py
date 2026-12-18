@@ -17,6 +17,8 @@ logger = logging.getLogger(__name__)
 DEFAULT_MODEL = "L0-R0-(R1,CPE1)-(R2,CPE2)"
 MODELS_URL = "https://empaeconversion.github.io/fasteis/models/"
 MAX_FIT_ERROR = 0.1
+MAX_PARAM_ERROR = 0.1  # standard error relative to the parameter value
+MAX_R_RATIO = 2  # resistance relative to the largest measured |Z|
 
 # fasteis unit strings -> units for summary row labels
 PRETTY_UNITS: dict[str, str] = {
@@ -111,6 +113,21 @@ def fit_error(df: pd.DataFrame, Z_fit: np.ndarray) -> float:
     return float(np.sqrt(np.mean(np.abs((Z_fit - Z) / np.abs(Z)) ** 2)))
 
 
+def determined_params(df: pd.DataFrame, params: dict[str, dict]) -> dict[str, dict]:
+    """Parameters with a small relative standard error, without extrapolated resistances.
+
+    Re(Z) is R/2 at the top of an arc, so if R > 2 max|Z| the sweep never reached the top.
+    """
+    max_r = MAX_R_RATIO * np.abs(_impedance(df)).max()
+    return {
+        name: p
+        for name, p in params.items()
+        if p["err"] is not None
+        and p["err"] < MAX_PARAM_ERROR * abs(p["value"])
+        and not (name.endswith(".r") and p["value"] > max_r)
+    }
+
+
 def analyse(
     df: pd.DataFrame,
     label: str = "",
@@ -141,7 +158,7 @@ def analyse(
     if not res.success:
         logger.warning("- EIS fit %s did not converge", label)
     if all(p["err"] is None for p in params.values()):
-        logger.warning("- EIS fit %s has no standard errors, parameters are degenerate", label)
+        logger.warning("- EIS fit %s has no standard errors", label)
     error = fit_error(df, Z_fit)
     if error > max_fit_error:
         logger.warning(
