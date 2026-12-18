@@ -17,6 +17,8 @@ logger = logging.getLogger(__name__)
 DEFAULT_MODEL = "L0-R0-(R1,CPE1)-(R2,CPE2)"
 MODELS_URL = "https://empaeconversion.github.io/fasteis/models/"
 MAX_FIT_ERROR = 0.1
+MAX_PARAM_ERROR = 0.1  # standard error relative to the parameter value
+MAX_R_RATIO = 2  # resistance relative to the largest measured |Z|
 
 # fasteis unit strings -> units for summary row labels
 PRETTY_UNITS: dict[str, str] = {
@@ -111,6 +113,21 @@ def fit_error(df: pd.DataFrame, Z_fit: np.ndarray) -> float:
     return float(np.sqrt(np.mean(np.abs((Z_fit - Z) / np.abs(Z)) ** 2)))
 
 
+def determined_params(df: pd.DataFrame, params: dict[str, dict]) -> dict[str, dict]:
+    """Parameters with a small relative standard error, without extrapolated resistances.
+
+    Re(Z) is R/2 at the top of an arc, so if R > 2 max|Z| the sweep never reached the top.
+    """
+    max_r = MAX_R_RATIO * np.abs(_impedance(df)).max()
+    return {
+        name: p
+        for name, p in params.items()
+        if p["err"] is not None
+        and p["err"] < MAX_PARAM_ERROR * abs(p["value"])
+        and not (name.endswith(".r") and p["value"] > max_r)
+    }
+
+
 def analyse(
     df: pd.DataFrame,
     label: str = "",
@@ -121,7 +138,7 @@ def analyse(
 ) -> tuple[dict[str, dict] | None, np.ndarray]:
     """Fit EIS to an equivalent circuit model, warning if the fit looks unreliable.
 
-    Parameters are None if the fit error is above max_fit_error.
+    Parameters are None if the fit error is above max_fit_error or any measured Re(Z) is negative.
     """
     import fasteis  # noqa: PLC0415
 
@@ -135,10 +152,13 @@ def analyse(
         name: {"value": res.params[name], "err": errs.get(name), "unit": unit}
         for name, unit in zip(circuit.param_names(), circuit.param_units(), strict=True)
     }
+    if (df["Real Impedance / ohm"] < 0).any():
+        logger.warning("- EIS %s has negative Re(Z), not reporting parameters", label)
+        return None, Z_fit
     if not res.success:
         logger.warning("- EIS fit %s did not converge", label)
     if all(p["err"] is None for p in params.values()):
-        logger.warning("- EIS fit %s has no standard errors, parameters are degenerate", label)
+        logger.warning("- EIS fit %s has no standard errors", label)
     error = fit_error(df, Z_fit)
     if error > max_fit_error:
         logger.warning(
@@ -157,7 +177,8 @@ def plot(
     """Nyquist plot fit result."""
     Z = _impedance(df)
     error = fit_error(df, Z_fit)
-    bad = error > max_fit_error
+    negative = (df["Real Impedance / ohm"] < 0).any()
+    bad = negative or error > max_fit_error
     fig, ax = plt.subplots()
     # Residual segments from each data point to its fitted point
     data_pts = np.column_stack([np.real(Z), -np.imag(Z)])
@@ -174,10 +195,12 @@ def plot(
         LineCollection(segments, colors="grey", linewidths=0.8, label="Residual", zorder=1)
     )
     error_text = f"Fit error = {error:.3f}"
-    if bad:
+    if error > max_fit_error:
         error_text += f"\n(>{max_fit_error}, result ignored)"
+    if negative:
+        error_text += "\nNegative Re(Z), result not used"
     ax.legend(title=error_text)
     ax.set_xlabel("Real Impedance / ohm")
-    ax.set_ylabel("Imaginary Impedance / ohm")
+    ax.set_ylabel("- Imaginary Impedance / ohm")
     fig.tight_layout()
     return fig, ax
