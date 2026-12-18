@@ -178,6 +178,6 @@ def plot(
         error_text += f"\n(>{max_fit_error}, result ignored)"
     ax.legend(title=error_text)
     ax.set_xlabel("Real Impedance / ohm")
-    ax.set_ylabel("Imaginary Impedance / ohm")
+    ax.set_ylabel("- Imaginary Impedance / ohm")
     fig.tight_layout()
     return fig, ax
