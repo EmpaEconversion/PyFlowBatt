@@ -451,29 +451,29 @@ wheels = [
 
 [[package]]
 name = "fasteis"
-version = "0.1.0"
+version = "0.2.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "numpy", version = "2.2.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.11'" },
     { name = "numpy", version = "2.3.3", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.11'" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/c1/b7/5a4ad2c027d110d16139a458c8357985d5aec261c0101587be48b8a607d1/fasteis-0.1.0.tar.gz", hash = "sha256:4dcc2ea27fdcc8a391d43aca7db8345ba5c9f99c5cb7eb553c8428815b601928", size = 2688673, upload-time = "2026-09-24T15:26:36.71Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/8d/50/5565b0dbb3fba69e92bfc137cc630696a60946ba7d85fcd1798aadfbdc26/fasteis-0.2.0.tar.gz", hash = "sha256:e68d5413156395e6764adf1cc1c2d3e9d014ce1bbaadd02ca99f42c47a9f1391", size = 2699369, upload-time = "2026-12-18T15:22:50.812Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/1e/8e/f86defcdf199ccc66bf1752db40331eeab5dc0016eb9b88fbacbdf87fdfd/fasteis-0.1.0-cp38-abi3-macosx_10_12_x86_64.whl", hash = "sha256:5b494b97eebb0a42ce720c29a21bed3489e4e7609f6923ed9fdc9677eebe5243", size = 2621379, upload-time = "2026-09-24T15:26:15.084Z" },
-    { url = "https://files.pythonhosted.org/packages/a7/9c/7ee5e0953d179e99c8ba4e1a64b3af4fb1ef2b8f107d054bbd8f0a64aa57/fasteis-0.1.0-cp38-abi3-macosx_11_0_arm64.whl", hash = "sha256:3a0da69d213c40a21f29547ebd9e85a6e9f3614b8def2aac36d8fde965a4a0cf", size = 2600110, upload-time = "2026-09-24T15:26:16.772Z" },
-    { url = "https://files.pythonhosted.org/packages/c3/be/676a13dbdbfcdab4353d00bfa57718f85d203e3a9603513c3ff942d69114/fasteis-0.1.0-cp38-abi3-manylinux_2_12_i686.manylinux2010_i686.whl", hash = "sha256:776ead94118445bf50804c0c5409a62c01e535fd9be547cc09e0b1aae06eb483", size = 2696179, upload-time = "2026-09-24T15:26:17.992Z" },
-    { url = "https://files.pythonhosted.org/packages/40/a3/2cca57c9fc2713f5cb2ef029bb5d9b9c6ea7961ea71a0a5290415457703a/fasteis-0.1.0-cp38-abi3-manylinux_2_17_aarch64.manylinux2014_aarch64.whl", hash = "sha256:0cfeeb8ee2226508ee768e33977d8a5dd2da8c34c3001ffa739f7a821915f830", size = 2627845, upload-time = "2026-09-24T15:26:19.252Z" },
-    { url = "https://files.pythonhosted.org/packages/4c/e5/6196b5e09ff6f6d53e1d97db851f6d1030b3642802b6d2f36194ba9a4c49/fasteis-0.1.0-cp38-abi3-manylinux_2_17_armv7l.manylinux2014_armv7l.whl", hash = "sha256:59e5aaa79a3b0d626729690cd7d87c210d04a753a5364a1f0ca44e2b3ac48338", size = 2650156, upload-time = "2026-09-24T15:26:20.706Z" },
-    { url = "https://files.pythonhosted.org/packages/4a/be/a228866ed7f8e109a1b8b79c8b0bdb1b963becbc5d552cf122acfc3bc0fd/fasteis-0.1.0-cp38-abi3-manylinux_2_17_ppc64le.manylinux2014_ppc64le.whl", hash = "sha256:2ed64ef86f2f3f338d41f1ec0401e17a8fbae250baffeb30af44411cb16e40a3", size = 2729490, upload-time = "2026-09-24T15:26:22.286Z" },
-    { url = "https://files.pythonhosted.org/packages/f8/d0/1db6fe16459fead9bae1d0d791e6efcb74f2ace86135f39d10efa96db4d5/fasteis-0.1.0-cp38-abi3-manylinux_2_17_s390x.manylinux2014_s390x.whl", hash = "sha256:bfcf5e0f191138e18a4b5fbfb4fa43b0f182e687a4a3daa3901c0f78b4457af7", size = 2701129, upload-time = "2026-09-24T15:26:23.607Z" },
-    { url = "https://files.pythonhosted.org/packages/87/c5/86f785735f579a0b57e144437be0e802465109fa5dbc7f44404ba21d0ad3/fasteis-0.1.0-cp38-abi3-manylinux_2_17_x86_64.manylinux2014_x86_64.whl", hash = "sha256:c6c35d296447aa6c58fc1e77e4d0f73aa21cce346d4f41085568343fa079beef", size = 2665356, upload-time = "2026-09-24T15:26:25.151Z" },
-    { url = "https://files.pythonhosted.org/packages/d1/12/3bbc4fa98e9a72f09dcaa8e848baf6daaac31386f1efc9d05bf892318d3c/fasteis-0.1.0-cp38-abi3-musllinux_1_2_aarch64.whl", hash = "sha256:8464afb804ca24e3723d67ffabffd1027db579434a3552ed1a9b65375803a1b5", size = 2805704, upload-time = "2026-09-24T15:26:26.508Z" },
-    { url = "https://files.pythonhosted.org/packages/ea/2e/e4b87aa16ee154faca13c4dfe5c0fd4bf9e230e2b8f2f10a144d396c2514/fasteis-0.1.0-cp38-abi3-musllinux_1_2_armv7l.whl", hash = "sha256:62c9a70d1c9d33db6b0680293c28093eeeb8924d4acbd57526ff11713935900a", size = 2925334, upload-time = "2026-09-24T15:26:27.805Z" },
-    { url = "https://files.pythonhosted.org/packages/06/0c/731cfb96a91a5bb9af6a63910d9c685464d4be10a85c1cbbfb8bf6fc5e9b/fasteis-0.1.0-cp38-abi3-musllinux_1_2_i686.whl", hash = "sha256:2152bfca9e3235583a743b9069e915fb17d4923a6697f403af23a466bbfc4362", size = 2903764, upload-time = "2026-09-24T15:26:29.265Z" },
-    { url = "https://files.pythonhosted.org/packages/d4/a5/78d3f997017118badd4aa8cc9e0c95dff5dc4ed57a1592901ddef34cd546/fasteis-0.1.0-cp38-abi3-musllinux_1_2_x86_64.whl", hash = "sha256:ed78163bd2265c66689749b087a3deac9ddc4494be0e5aae2822ca1430b56a0f", size = 2877148, upload-time = "2026-09-24T15:26:30.736Z" },
-    { url = "https://files.pythonhosted.org/packages/42/fe/11b622db9e50a22d6b9532a4974594957840c593a2961ce35df38e8c7854/fasteis-0.1.0-cp38-abi3-win32.whl", hash = "sha256:a8190fc6f3a1df4f0b93db1f84a136485cf3df08c8ab2c78507785eb50091200", size = 2504380, upload-time = "2026-09-24T15:26:32.093Z" },
-    { url = "https://files.pythonhosted.org/packages/95/e4/800cf61354e962349eb317c89cf5b445131b8efb18c75826c00a3828264b/fasteis-0.1.0-cp38-abi3-win_amd64.whl", hash = "sha256:02c05029d60de279af6b3dda04e6bbc22d75edd7412713bfa06d9dc2d6269e29", size = 2540347, upload-time = "2026-09-24T15:26:33.499Z" },
-    { url = "https://files.pythonhosted.org/packages/ae/db/4526ad3420bc05d7ac42ac4159c6a62852b341f446119fdcec11679352b3/fasteis-0.1.0-cp38-abi3-win_arm64.whl", hash = "sha256:023eb1fd08dccabcd206ebfd5fcb58a27988faa52758cce7ead94d76dc9fce8a", size = 2491638, upload-time = "2026-09-24T15:26:35.342Z" },
+    { url = "https://files.pythonhosted.org/packages/10/3b/08c678a441eb930e9bff96217b6e71131dedb6e14744d4e6773276a593b5/fasteis-0.2.0-cp38-abi3-macosx_10_12_x86_64.whl", hash = "sha256:0de73e411db026b49d7b811b87bcae98cb7873b0453ef0b53cd5cbf8c55ef8ae", size = 2644331, upload-time = "2026-12-18T15:22:31.867Z" },
+    { url = "https://files.pythonhosted.org/packages/34/44/c8396f0499b4722952f678f42fc44279aa4fe29c9af67b83ceb4525e26e7/fasteis-0.2.0-cp38-abi3-macosx_11_0_arm64.whl", hash = "sha256:1423eb059212d7c3642303b63157c26cd1df5d3ceec30e8d5c923d0d23c5b08b", size = 2625960, upload-time = "2026-12-18T15:22:32.949Z" },
+    { url = "https://files.pythonhosted.org/packages/ae/27/d71a5d6809401680ed3879863218d61d9a5525e57b0408a0da72efca2d83/fasteis-0.2.0-cp38-abi3-manylinux2010_i686.manylinux_2_12_i686.whl", hash = "sha256:ff63045f7a1e1dd3ada8007af953823f572b004e1929b6a69dee8a4a40e48b2f", size = 2713985, upload-time = "2026-12-18T15:22:33.931Z" },
+    { url = "https://files.pythonhosted.org/packages/00/c1/21f4bd84e2e9d4f0b02c4eea87000debf81b5dbce1517c6d2a102adde677/fasteis-0.2.0-cp38-abi3-manylinux2014_aarch64.manylinux_2_17_aarch64.whl", hash = "sha256:6204b31d9aa0ef738440d6ab3df5b18216ce32ffb91460124450972ad64609b9", size = 2654114, upload-time = "2026-12-18T15:22:35.671Z" },
+    { url = "https://files.pythonhosted.org/packages/50/c6/15eb88bfb57bfa7bdd3c4f9e4bb0deaa144ea1e6cf7f58099e2f5de6a339/fasteis-0.2.0-cp38-abi3-manylinux2014_armv7l.manylinux_2_17_armv7l.whl", hash = "sha256:5dd5aa1d7b58abcbfadf847f3429f252acfc1808532e9a115cf19a80a8f8de22", size = 2677801, upload-time = "2026-12-18T15:22:36.853Z" },
+    { url = "https://files.pythonhosted.org/packages/98/0b/7fc6c44d0b21d9060ba688f972c79f1258d8cd1f798aa345769375c6e4cc/fasteis-0.2.0-cp38-abi3-manylinux2014_ppc64le.manylinux_2_17_ppc64le.whl", hash = "sha256:e4a962832dba526931f0575629c500a2166d935ffeef688ce65d73d9e2dc775f", size = 2765869, upload-time = "2026-12-18T15:22:38.033Z" },
+    { url = "https://files.pythonhosted.org/packages/1f/ec/c8084373e4fd46c515d1e38a2949055cb4a7521e5e4b0fb09c5fcf891415/fasteis-0.2.0-cp38-abi3-manylinux2014_s390x.manylinux_2_17_s390x.whl", hash = "sha256:1adc11db65ac29aa9d463d04eb238c4f548d5cea8799fb82ba1a4f6a09c85c8c", size = 2743837, upload-time = "2026-12-18T15:22:39.454Z" },
+    { url = "https://files.pythonhosted.org/packages/04/19/cbf62aae0b909947cc7a48122bdfc95678563ee849d422f2afa1352576b1/fasteis-0.2.0-cp38-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.whl", hash = "sha256:3afb265f9a8a2430a3fefa7edae3b8db3629e03a9f495d45bc6a80147f273a7b", size = 2683667, upload-time = "2026-12-18T15:22:40.944Z" },
+    { url = "https://files.pythonhosted.org/packages/fe/cb/113427442c3cb49bdb8ff07eaff8313614d9262abd73d01504bbb8972796/fasteis-0.2.0-cp38-abi3-musllinux_1_2_aarch64.whl", hash = "sha256:512bff14f74c3ffa98a8f0ee04c6f9fbdfd6bff709eed7fbb725f8510e9b95c7", size = 2830090, upload-time = "2026-12-18T15:22:42.02Z" },
+    { url = "https://files.pythonhosted.org/packages/e9/9c/fc0ab6b1e452a34e50ad6f6a66d53b2831f43b409b8fed08be962c797fb4/fasteis-0.2.0-cp38-abi3-musllinux_1_2_armv7l.whl", hash = "sha256:084c7f2a6f9b09606f763559b01e1c6d800afc5682a98af72d07edd1919bd0dd", size = 2952455, upload-time = "2026-12-18T15:22:43.057Z" },
+    { url = "https://files.pythonhosted.org/packages/b3/de/8a4da34f97fa53fe448c3966023523b74acf4f15f6549adf170693c26365/fasteis-0.2.0-cp38-abi3-musllinux_1_2_i686.whl", hash = "sha256:6cb0bb7d44ce9e6d66986e349f7cbeb37899393666f3e41514d825eeccd5a459", size = 2923082, upload-time = "2026-12-18T15:22:44.663Z" },
+    { url = "https://files.pythonhosted.org/packages/13/4c/da9854884d56ae50cb6653117b90feceb8359b58cbdd4dd45c72659e688f/fasteis-0.2.0-cp38-abi3-musllinux_1_2_x86_64.whl", hash = "sha256:3aa0b7f3befefeee2678bdf9af6cf78f2bd1f1c415445143fbb0dfa95aee2e12", size = 2895522, upload-time = "2026-12-18T15:22:46.273Z" },
+    { url = "https://files.pythonhosted.org/packages/52/70/4b0f5e1b8f5471b8ed8566347116eba9ef98693e581b24d38dca51a529d8/fasteis-0.2.0-cp38-abi3-win32.whl", hash = "sha256:01673c22d456ae6d4ab9cbdf44ce72eee518d7a1ea2fef4cba693a59d196c4db", size = 2529607, upload-time = "2026-12-18T15:22:47.6Z" },
+    { url = "https://files.pythonhosted.org/packages/70/91/87718b575f6b4ede5d4953dd07e6ead0fba1ec7620ad40ac5c848b49a0ac/fasteis-0.2.0-cp38-abi3-win_amd64.whl", hash = "sha256:e78bda0e3defc10a066f81241cb6d77137b427d0e3f789b0c4bdb2c409b35477", size = 2567925, upload-time = "2026-12-18T15:22:48.688Z" },
+    { url = "https://files.pythonhosted.org/packages/32/d3/1aa4e94fec7b44459e08c3b7221e4f1708d4b8c23301d1820654f9f14805/fasteis-0.2.0-cp38-abi3-win_arm64.whl", hash = "sha256:5f4183cf2b737a5e601034e9371abc44159c021a8884714e88d3ae9049bfbd69", size = 2520773, upload-time = "2026-12-18T15:22:49.782Z" },
 ]
 
 [[package]]
@@ -1638,7 +1638,7 @@ dev = [
 requires-dist = [
     { name = "batterydf", specifier = ">=0.1.0,<0.2.0" },
     { name = "battinfoconverter-backend", specifier = ">=3.4.0,<4.0.0" },
-    { name = "fasteis", specifier = "==0.1.0" },
+    { name = "fasteis", specifier = "==0.2.0" },
     { name = "matplotlib", specifier = ">=3.10.6" },
     { name = "pandas", specifier = ">=2.3.2" },
     { name = "pyarrow", specifier = ">=21.0.0" },
