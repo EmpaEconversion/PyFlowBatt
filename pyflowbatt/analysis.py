@@ -450,7 +450,7 @@ def check_path_writable(path: Path) -> None:
         probe.touch()
     except OSError as e:
         msg = (
-            f"Cannot write '{path.name}' to {path.parent}: {e}. "
+            f"Cannot write '{path.name}' to {path.parent}: {e.strerror or e}. "
             r"Pick an output folder you have write access to (like documents, avoid C:\.), "
             r"or run as administrator."
         )
@@ -799,13 +799,13 @@ def analyse_sample(
         reporter.skip("OCV", "no files")
     else:
         with reporter.task("OCV"):
+            file = ocv_files[0]
             try:
-                df = read_to_bdf(ocv_files[0])
+                df = read_to_bdf(file)
                 av_ocv = ocv.analyse(df)
-                tracked_mpr_inputs["ocv"] = [ocv_files[0]]
+                tracked_mpr_inputs["ocv"] = [file]
             except Exception:
-                logger.exception("Failed to analyse OCV")
-
+                logger.exception("Failed to analyse %s", file.stem)
     if gcpl_file is None:
         logger.debug("No GCPL files found, skipping")
         reporter.skip("GCPL", "no files")
@@ -840,10 +840,11 @@ def analyse_sample(
             with reporter.task(f"LSV {p}"):
                 if bool(lsv_pre_files) != bool(lsv_post_files):
                     logger.warning("Only one LSV file found, assuming it is %s", p)
+                file = lsv_files_p[0]
                 try:
-                    df = read_to_bdf(lsv_files_p[0])
+                    df = read_to_bdf(file)
                     results = lsv.analyse(df, area_cm2=area_cm2)
-                    results["File name"] = lsv_files_p[0].name
+                    results["File name"] = file.name
                     fig, _ax = lsv.plot(df, results)
                     fig.savefig(results_dir / f"lsv_{p}.png")
                     plt.close(fig)
@@ -854,10 +855,10 @@ def analyse_sample(
                         tracked_outputs[f"lsv_{p}"].append(
                             (results_dir / f"lsv_{p}.x").with_suffix(bdf_suffix)
                         )
-                    tracked_mpr_inputs[f"lsv_{p}"] = [lsv_files_p[0]]
+                    tracked_mpr_inputs[f"lsv_{p}"] = [file]
                     lsv_rows.append({"Pre or post cycle": p, **results})
                 except Exception:
-                    logger.exception("Failed to analyse LSV file")
+                    logger.exception("Failed to analyse %s", file.stem)
         if lsv_rows:
             lsv_df = pd.DataFrame(lsv_rows)
 
