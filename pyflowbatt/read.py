@@ -10,9 +10,13 @@ def read_to_bdf(file: str | Path) -> pd.DataFrame:
     if Path(file).suffix == ".mpr":
         import yadg  # noqa: PLC0415
 
-        df = yadg.extractors.extract("eclab.mpr", file).to_dataset().to_dataframe().reset_index()
+        dataset = yadg.extractors.extract("eclab.mpr", file).to_dataset()
+        df = dataset.to_dataframe().reset_index()
         if len(df) <= 1 and len(df.columns) <= 3:  # always uts and two uncertainty cols
             msg = f"{Path(file).name} has no data points"
+            raise ValueError(msg)
+        if not dataset.attrs.get("fulldate", True):
+            msg = f"{Path(file).name} has no absolute timestamps, the measurement may be incomplete"
             raise ValueError(msg)
         cols = set(df.columns)
         if not ({"I", "<I>"} & cols):
