@@ -2582,6 +2582,37 @@ def test_eis_analyse_rejects_bad_fit(caplog: pytest.LogCaptureFixture) -> None:
     assert "EIS fit flat error is very high" in caplog.text
 
 
+def test_eis_negative_real_not_reported(caplog: pytest.LogCaptureFixture) -> None:
+    """EIS with negative Re(Z) are rejected, the fit is still plotted as bad."""
+    import fasteis
+    import matplotlib.pyplot as plt
+    import numpy as np
+    import pandas as pd
+
+    from pyflowbatt import eis
+
+    model = "R0-(R1,C1)"
+    f = np.logspace(5, -1, 40)
+    Z = fasteis.Circuit(model).with_values([1.0, 10.0, 1e-2]).impedance(f)
+    df = pd.DataFrame(
+        {"Frequency / Hz": f, "Real Impedance / ohm": Z.real, "Imaginary Impedance / ohm": Z.imag}
+    )
+    df.loc[0, "Real Impedance / ohm"] = -0.01
+
+    # A high limit means only the negative point can cause the rejection
+    with caplog.at_level(logging.WARNING):
+        params, Z_fit = eis.analyse(df, label="neg", model=model, guess_init=False, max_fit_error=9)
+    assert params is None
+    assert len(Z_fit) == len(f)
+    assert "EIS neg has negative Re(Z)" in caplog.text
+
+    fig, ax = eis.plot(df, Z_fit, max_fit_error=9)
+    legend = ax.get_legend()
+    assert "Negative Re(Z), result not used" in legend.get_title().get_text()
+    assert "Fit (bad)" in [t.get_text() for t in legend.get_texts()]
+    plt.close(fig)
+
+
 def test_eis_max_fit_error_toml_override(tmp_path: Path) -> None:
     """[eis] max_fit_error overrides the default, and a non-number is ignored."""
     from pyflowbatt import eis
