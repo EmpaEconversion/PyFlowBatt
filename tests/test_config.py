@@ -6,6 +6,8 @@ import re
 import zipfile
 from pathlib import Path
 
+import numpy as np
+import pandas as pd
 import pytest
 
 from pyflowbatt import config as config_module
@@ -2259,7 +2261,7 @@ def test_cv_config_defaults_match_cv_module() -> None:
     config = PyFlowBattConfig()
     defaults = _cv_analyse_defaults()
     assert config.cv_v_med == defaults["v_med"]
-    assert config.cv_v_range == defaults["v_range"]
+    assert config.cv_v_tol == defaults["v_tol"]
     assert config.cv_min_r2 == defaults["min_r2"] == cv_module.MIN_R2
 
 
@@ -2267,11 +2269,11 @@ def test_cv_config_toml_override(tmp_path: Path) -> None:
     """[cv] settings in pyflowbatt.toml override the defaults."""
     sample_dir = tmp_path / "sample"
     sample_dir.mkdir()
-    (sample_dir / "pyflowbatt.toml").write_text("[cv]\nv_med = 0.3\nv_range = 0.01\nmin_r2 = 0.9\n")
+    (sample_dir / "pyflowbatt.toml").write_text("[cv]\nv_med = 0.3\nv_tol = 0.01\nmin_r2 = 0.9\n")
 
     config = PyFlowBattConfig.load(sample_dir, home=tmp_path / "home")
     assert config.cv_v_med == 0.3
-    assert config.cv_v_range == 0.01
+    assert config.cv_v_tol == 0.01
     assert config.cv_min_r2 == 0.9
 
 
@@ -2279,25 +2281,25 @@ def test_cv_config_bad_value_ignored(tmp_path: Path) -> None:
     """A non-numeric [cv] value is ignored, keeping the default, without affecting other keys."""
     sample_dir = tmp_path / "sample"
     sample_dir.mkdir()
-    (sample_dir / "pyflowbatt.toml").write_text('[cv]\nv_med = "not-a-number"\nv_range = 0.01\n')
+    (sample_dir / "pyflowbatt.toml").write_text('[cv]\nv_med = "not-a-number"\nv_tol = 0.01\n')
 
     config = PyFlowBattConfig.load(sample_dir, home=tmp_path / "home")
-    assert config.cv_v_med == 0.5  # unchanged default
-    assert config.cv_v_range == 0.01  # valid override still applied
+    assert config.cv_v_med is None  # unchanged default
+    assert config.cv_v_tol == 0.01  # valid override still applied
 
 
-def test_cv_analyse_keeps_whole_sweep_and_drops_holds() -> None:
-    """Every swept voltage is kept, holds are dropped, and the capacitance is recovered."""
-    import numpy as np
-    import pandas as pd
-
-    from pyflowbatt import cv as cv_module
-
-    capacitance_F = 0.01
-    dv = 0.005
-    sweep = np.concatenate([np.arange(0, 1, dv), np.arange(1, 0, -dv), [0.0] * 20])
+def _cv_frame(v_low: float, v_high: float, capacitance_F: float = 0.01) -> pd.DataFrame:
+    """Make an ideal capacitor's CV at four scan rates, after a first step sweeping up from 0 V."""
+    dv = 0.001
+    n = round((v_high - v_low) / dv)
+    up = v_low + np.arange(n) * dv
+    sweep = np.concatenate([up, up[::-1] + dv, [v_low] * 20])
     step = np.diff(sweep, prepend=sweep[0])
-    frames = []
+    first_v = np.linspace(0, 1.7, 50)
+    first = pd.DataFrame({"Unix Time / s": np.arange(50) - 50.0, "Set Voltage / V": first_v})
+    first = first.assign(**{"Current / A": 0.0, "Cycle Count / 1": 0, "Step Count / 1": 1})
+    first["Voltage / V"] = first_v
+    frames = [first]
     start = 0.0
     for i, rate in enumerate([0.01, 0.05, 0.1, 0.2], start=1):
         time = start + np.arange(1, len(sweep) + 1) * dv / rate
@@ -2315,13 +2317,71 @@ def test_cv_analyse_keeps_whole_sweep_and_drops_holds() -> None:
             )
         )
 
-    df, cv_df, capacitance_mF = cv_module.analyse(pd.concat(frames, ignore_index=True))
+    return pd.concat(frames, ignore_index=True)
+
+
+def test_cv_analyse_keeps_whole_sweep_and_drops_holds() -> None:
+    """Every swept voltage is kept, holds are dropped, and the capacitance is recovered."""
+    from pyflowbatt import cv as cv_module
+
+    df, cv_df, capacitance_mF = cv_module.analyse(_cv_frame(0, 1))
 
     assert len(cv_df) == 4
-    assert capacitance_mF == pytest.approx(capacitance_F * 1000)
+    assert capacitance_mF == pytest.approx(10)
     assert df["Voltage / V"].min() == pytest.approx(0)
     assert df["Voltage / V"].max() == pytest.approx(1)
     assert (df["Current / A"] != 0).all()
+
+
+@pytest.mark.parametrize(
+    ("v_low", "v_high", "settings", "v_med", "v_tol"),
+    [
+        (0.4, 0.6, {}, 0.5, 0.02),
+        (0.3997, 0.6004, {}, 0.5, 0.02),
+        (-0.2, 0.8, {}, 0.3, 0.1),
+        (1.0, 1.5, {"v_med": 1.2}, 1.2, 0.05),
+        (1.0, 1.5, {"v_tol": 0.03}, 1.25, 0.03),
+        (1.0, 1.5, {"v_med": 1.2, "v_tol": 0.03}, 1.2, 0.03),
+    ],
+)
+def test_cv_window_follows_sweep_unless_set(
+    caplog: pytest.LogCaptureFixture,
+    v_low: float,
+    v_high: float,
+    settings: dict[str, float],
+    v_med: float,
+    v_tol: float,
+) -> None:
+    """The averaged window comes from the sweep limits, not the first step, and is reported."""
+    from pyflowbatt import cv as cv_module
+
+    with caplog.at_level("INFO", logger="pyflowbatt"):
+        _df, cv_df, capacitance_mF = cv_module.analyse(_cv_frame(v_low, v_high), **settings)
+
+    assert cv_df["∆I window min / V"].to_numpy() == pytest.approx(v_med - v_tol)
+    assert cv_df["∆I window max / V"].to_numpy() == pytest.approx(v_med + v_tol)
+    assert f"averaged over {v_med:g} +- {v_tol:g} V" in caplog.text
+    assert capacitance_mF == pytest.approx(10)
+
+
+def test_cv_window_only_averages_inside_it() -> None:
+    """Currents outside v_med +- v_tol do not change the capacitance."""
+    from pyflowbatt import cv as cv_module
+
+    df = _cv_frame(1.0, 1.5)
+    df.loc[(df["Voltage / V"] - 1.25).abs() > 0.051, "Current / A"] *= 5
+
+    assert cv_module.analyse(df.copy())[2] == pytest.approx(10)
+    assert cv_module.analyse(df.copy(), v_tol=0.2)[2] > 11
+
+
+def test_cv_without_sweeps_raises() -> None:
+    """A file with no voltage sweep after the first step gives a clear error."""
+    from pyflowbatt import cv as cv_module
+
+    df = _cv_frame(1.0, 1.5)
+    with pytest.raises(ValueError, match="no voltage sweeps"):
+        cv_module.analyse(df[df["Step Count / 1"] == 1].copy())
 
 
 def test_analyse_sample_passes_cv_config_to_cv_analyse(
@@ -2336,7 +2396,7 @@ def test_analyse_sample_passes_cv_config_to_cv_analyse(
     sample.mkdir()
     (sample / "sample_CVApre_A.mpr").write_text("x")
     (sample / "sample_CVApost_A.mpr").write_text("x")
-    (sample / "pyflowbatt.toml").write_text("[cv]\nv_med = 0.3\nv_range = 0.01\n")
+    (sample / "pyflowbatt.toml").write_text("[cv]\nv_med = 0.3\nv_tol = 0.01\n")
 
     captured_kwargs: list[dict] = []
 
@@ -2359,8 +2419,8 @@ def test_analyse_sample_passes_cv_config_to_cv_analyse(
     analysis_module.analyse_sample(sample, save_format=None, config=config)
 
     assert captured_kwargs == [
-        {"v_med": 0.3, "v_range": 0.01, "min_r2": 0.8},
-        {"v_med": 0.3, "v_range": 0.01, "min_r2": 0.8},
+        {"v_med": 0.3, "v_tol": 0.01, "min_r2": 0.8},
+        {"v_med": 0.3, "v_tol": 0.01, "min_r2": 0.8},
     ]
 
 
@@ -3294,7 +3354,7 @@ def test_misplaced_setting_warns_with_line(
 
     assert [r.getMessage() for r in caplog.records if expected.format(path=toml) in r.getMessage()]
     assert config.area_cm2 is None
-    assert config.cv_v_med == 0.5
+    assert config.cv_v_med is None
     assert config.eis_summary_params == ["R0.r", "R1.r", "R2.r"]
     assert config.eis_tag_patterns in ({}, {"pre": ["*_02_*"]})
 

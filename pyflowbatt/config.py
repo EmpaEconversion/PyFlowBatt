@@ -124,7 +124,7 @@ _TECHNIQUE_KEYS: dict[str, str] = {
 
 _CV_KEYS: dict[str, str] = {
     "v_med": "cv_v_med",
-    "v_range": "cv_v_range",
+    "v_tol": "cv_v_tol",
     "min_r2": "cv_min_r2",
 }
 
@@ -278,8 +278,8 @@ class PyFlowBattConfig:
         max_fit_error = 0.1  # fit-quality gate above which parameters aren't reported
 
         [cv]
-        v_med = 0.5     # midpoint and range sampled to get currents from sweeps
-        v_range = 0.02  # v_med +- v_range sampled
+        v_med = 0.5     # currents are averaged over v_med +- v_tol, in V
+        v_tol = 0.02    # in V, if not set then 10% of the sweep width
         min_r2 = 0.8    # fit-quality gate below which capacitance isn't reported
 
     Config files are loaded in ascending priority order: `~/pyflowbatt.toml`
@@ -312,8 +312,8 @@ class PyFlowBattConfig:
     area_cm2: float | None = None  # None lets BattINFO/default resolve it
     assembled_resistance_ohm: float | None = None  # None lets BattINFO/default resolve it
     # [cv] table settings; defaults match pyflowbatt.cv.analyse's own defaults
-    cv_v_med: float = 0.5
-    cv_v_range: float = 0.02
+    cv_v_med: float | None = None  # None uses the middle of the voltage sweep
+    cv_v_tol: float | None = None  # None uses 10% of the sweep width
     cv_min_r2: float = 0.8  # fit-quality gate below which CV capacitance isn't reported
     # cycle counts reported in the summary sheet (N cycles avg. CE/EE/VE/capacity)
     summary_n_cycles: list[int] = field(default_factory=lambda: [10, 20, 30, 40, 50])
@@ -636,9 +636,11 @@ TEMPLATE_TOML = """\
 # max_fit_error = 0.1
 
 ## --- CV analysis parameters ---
+## Up and downsweep currents are averaged over v_med +- v_tol (in V).
+## If not set, defaults to the midpoint and 10% width of the sweep.
 # [cv]
-# v_med = 0.5      # midpoint voltage sampled for up/downsweep current
-# v_range = 0.02   # v_med +- v_range sampled
+# v_med = 0.5
+# v_tol = 0.02
 # min_r2 = 0.8     # fit-quality gate below which capacitance isn't reported
 """
 

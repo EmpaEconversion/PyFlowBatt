@@ -875,7 +875,7 @@ def analyse_sample(
                     df, cv_df, capacitance_mF = cv.analyse(
                         read_to_bdf(cv_files[0]),
                         v_med=config.cv_v_med,
-                        v_range=config.cv_v_range,
+                        v_tol=config.cv_v_tol,
                         min_r2=config.cv_min_r2,
                     )
                     df_save_bdf(df, results_dir / f"cv_{p}.x", save_format=save_format)
