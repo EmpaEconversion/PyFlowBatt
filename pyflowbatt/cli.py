@@ -26,7 +26,9 @@ def _console_logging(
         try:
             file_handler = logging.FileHandler(log_path, mode="w", encoding="utf-8")
         except OSError as e:
-            reporter.console.print(f"Not writing a log file, cannot open {log_path}: {e}")
+            reporter.console.print(
+                f"Not writing a log file, cannot open {log_path}: {e.strerror or e}"
+            )
         else:
             file_handler.setFormatter(
                 logging.Formatter("%(asctime)s %(levelname)-8s %(name)s: %(message)s")
