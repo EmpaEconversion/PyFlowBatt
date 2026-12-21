@@ -7,8 +7,9 @@ import logging
 import warnings
 from datetime import datetime
 from pathlib import Path
+from urllib.parse import quote
 
-from rocrate.model import ContextEntity, SoftwareApplication
+from rocrate.model import ContextEntity, Person, SoftwareApplication
 from rocrate.rocrate import ROCrate
 
 from pyflowbatt.analysis import (
@@ -67,6 +68,12 @@ DATASET_TERMS = {
     "dcat:accessURL": "identifier",
 }
 
+# As DATASET_TERMS for individuals (people, orgs) which become their own entities
+INDIVIDUALS_TERMS = {
+    "dcterms:creator": "author",
+    "dcterms:publisher": "publisher",
+}
+
 
 def _unwrap_len_1_list(entities: list) -> object | None:
     """Unwrap a one element list."""
@@ -119,28 +126,87 @@ def _iri(value: object) -> object:
     return value["@id"] if isinstance(value, dict) and "@id" in value else value
 
 
+def _as_list(value: object) -> list:
+    """Wrap a single JSON-LD value in a list."""
+    return value if isinstance(value, list) else [value]
+
+
+def _agreed_value(term: str, values: list[object]) -> object | None:
+    """Return the value every sample agrees on, or None with a warning if they disagree."""
+    distinct: list[object] = []
+    for value in values:
+        if value is not None and value not in distinct:
+            distinct.append(value)
+    if len(distinct) > 1:
+        shown = [
+            [
+                node.get("schema:name") if isinstance(node, dict) else node
+                for node in _as_list(value)
+            ]
+            if term in INDIVIDUALS_TERMS
+            else value
+            for value in distinct
+        ]
+        logger.warning(
+            "Samples' BattINFO metadata disagree on %s, the RO-Crate uses its own value: %s",
+            term,
+            shown,
+        )
+    return distinct[0] if len(distinct) == 1 else None
+
+
 def agreed_dataset_details(battinfo_docs: list[dict]) -> dict[str, object]:
     """Root dataset properties that every sample's BattINFO metadata agrees on.
 
     A term the samples disagree on is left out with a warning, so the crate keeps its own.
     """
-    details: dict[str, object] = {}
-    for term, prop in DATASET_TERMS.items():
-        values: list[object] = []
-        for doc in battinfo_docs:
-            output = doc.get("hasOutput")
-            value = _iri(output.get(term)) if isinstance(output, dict) else None
-            if value is not None and value not in values:
-                values.append(value)
-        if len(values) == 1:
-            details[prop] = values[0]
-        elif values:
-            logger.warning(
-                "Samples' BattINFO metadata disagree on %s, the RO-Crate uses its own value: %s",
-                term,
-                values,
-            )
-    return details
+    outputs = [out for doc in battinfo_docs if isinstance(out := doc.get("hasOutput"), dict)]
+    details: dict[str, object] = {
+        prop: _agreed_value(term, [_iri(out.get(term)) for out in outputs])
+        for term, prop in DATASET_TERMS.items()
+    }
+    for term, prop in INDIVIDUALS_TERMS.items():
+        details[prop] = _agreed_value(term, [out.get(term) for out in outputs])
+
+    # Figure labels differ per sample, only the publication has to agree
+    papers = [
+        paper for out in outputs if isinstance(paper := out.get("schema:associatedMedia"), dict)
+    ]
+    citation = {
+        "@id": _agreed_value("schema:associatedMedia", [paper.get("@id") for paper in papers]),
+        "name": _agreed_value("dcterms:title", [paper.get("dcterms:title") for paper in papers])
+        or _agreed_value("schema:citation", [out.get("schema:citation") for out in outputs]),
+    }
+    details["citation"] = {key: value for key, value in citation.items() if value} or None
+    return {prop: value for prop, value in details.items() if value is not None}
+
+
+def _add_individual(crate: ROCrate, node: dict) -> ContextEntity:
+    """Add a person or organization and any affiliations as context entities."""
+    name = str(node.get("schema:name", ""))
+    identifier = node.get("@id") or f"#{quote(name)}"
+    if existing := crate.get(identifier):
+        return existing
+    properties: dict[str, object] = {"name": name} if name else {}
+    if "schema:Person" not in _as_list(node.get("@type")):
+        return crate.add(
+            ContextEntity(crate, identifier, properties={"@type": "Organization", **properties})
+        )
+    if affiliation := node.get("schema:affiliation"):
+        properties["affiliation"] = _unwrap_len_1_list(
+            [_add_individual(crate, org) for org in _as_list(affiliation)]
+        )
+    return crate.add(Person(crate, identifier, properties=properties))
+
+
+def _add_citation(crate: ROCrate, citation: dict) -> None:
+    """Link the crate to the publication."""
+    properties = {"@type": "ScholarlyArticle"}
+    if citation.get("name"):
+        properties["name"] = citation["name"]
+    crate.root_dataset["citation"] = crate.add(
+        ContextEntity(crate, citation.get("@id") or "#publication", properties=properties)
+    )
 
 
 def _add_software_provenance(crate: ROCrate) -> None:
@@ -187,10 +253,12 @@ def write_rocrate(
     which finds the same technique files but no unmatched raw data.
 
     `dataset_details` sets root dataset properties, by default the ones the samples'
-    BattINFO metadata agree on. `root_included` are files outside the sample folders
-    matched by include_files. `settings_files` are root-relative paths of resolved
-    pyflowbatt.toml files that only exist in the zip, so they are described but never
-    written to root_folder.
+    BattINFO metadata agree on. In it, `author` and `publisher` are BattINFO nodes, and
+    `citation` is a dict with the `@id` and `name` of a publication.
+
+    `root_included` are files outside the sample folders matched by include_files.
+    `settings_files` are root-relative paths of resolved pyflowbatt.toml files that only
+    exist in the zip, so they are described but never written to root_folder.
     """
     if dataset_details is None:
         dataset_details = agreed_dataset_details(
@@ -212,6 +280,12 @@ def write_rocrate(
     for prop in ("datePublished", "identifier"):
         if prop in details:
             crate.root_dataset[prop] = details[prop]
+    for prop in INDIVIDUALS_TERMS.values():
+        if prop in details:
+            individuals = [_add_individual(crate, node) for node in _as_list(details[prop])]
+            crate.root_dataset[prop] = _unwrap_len_1_list(individuals)
+    if citation := details.get("citation"):
+        _add_citation(crate, citation)
     _add_license(crate, str(details.get("license", LICENSE_URL)))
     _add_software_provenance(crate)
 
