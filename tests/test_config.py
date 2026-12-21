@@ -1632,7 +1632,7 @@ def test_resolved_toml_reproduces_settings_despite_other_home_config(tmp_path: P
     )
     (sample / "pyflowbatt.toml").write_text(
         'sample_name = "cell \\"A\\""\nlsv_threshold = 4\n\n'
-        '[eis_tags]\n"pre-20%SOC" = ["*_03_PEIS_*"]\n\n[cv]\nv_max = 0.65\n'
+        '[eis_tags]\n"pre-20%SOC" = ["*_03_PEIS_*"]\n\n[cv]\nv_med = 0.55\n'
     )
     original = PyFlowBattConfig.load(sample, home=home)
     resolved = original.to_resolved_toml()
@@ -2258,8 +2258,6 @@ def test_cv_config_defaults_match_cv_module() -> None:
 
     config = PyFlowBattConfig()
     defaults = _cv_analyse_defaults()
-    assert config.cv_v_min == defaults["v_min"]
-    assert config.cv_v_max == defaults["v_max"]
     assert config.cv_v_med == defaults["v_med"]
     assert config.cv_v_range == defaults["v_range"]
     assert config.cv_min_r2 == defaults["min_r2"] == cv_module.MIN_R2
@@ -2269,13 +2267,9 @@ def test_cv_config_toml_override(tmp_path: Path) -> None:
     """[cv] settings in pyflowbatt.toml override the defaults."""
     sample_dir = tmp_path / "sample"
     sample_dir.mkdir()
-    (sample_dir / "pyflowbatt.toml").write_text(
-        "[cv]\nv_min = 0.1\nv_max = 0.5\nv_med = 0.3\nv_range = 0.01\nmin_r2 = 0.9\n"
-    )
+    (sample_dir / "pyflowbatt.toml").write_text("[cv]\nv_med = 0.3\nv_range = 0.01\nmin_r2 = 0.9\n")
 
     config = PyFlowBattConfig.load(sample_dir, home=tmp_path / "home")
-    assert config.cv_v_min == 0.1
-    assert config.cv_v_max == 0.5
     assert config.cv_v_med == 0.3
     assert config.cv_v_range == 0.01
     assert config.cv_min_r2 == 0.9
@@ -2285,11 +2279,49 @@ def test_cv_config_bad_value_ignored(tmp_path: Path) -> None:
     """A non-numeric [cv] value is ignored, keeping the default, without affecting other keys."""
     sample_dir = tmp_path / "sample"
     sample_dir.mkdir()
-    (sample_dir / "pyflowbatt.toml").write_text('[cv]\nv_min = "not-a-number"\nv_max = 0.5\n')
+    (sample_dir / "pyflowbatt.toml").write_text('[cv]\nv_med = "not-a-number"\nv_range = 0.01\n')
 
     config = PyFlowBattConfig.load(sample_dir, home=tmp_path / "home")
-    assert config.cv_v_min == 0.4004  # unchanged default
-    assert config.cv_v_max == 0.5  # valid override still applied
+    assert config.cv_v_med == 0.5  # unchanged default
+    assert config.cv_v_range == 0.01  # valid override still applied
+
+
+def test_cv_analyse_keeps_whole_sweep_and_drops_holds() -> None:
+    """Every swept voltage is kept, holds are dropped, and the capacitance is recovered."""
+    import numpy as np
+    import pandas as pd
+
+    from pyflowbatt import cv as cv_module
+
+    capacitance_F = 0.01
+    dv = 0.005
+    sweep = np.concatenate([np.arange(0, 1, dv), np.arange(1, 0, -dv), [0.0] * 20])
+    step = np.diff(sweep, prepend=sweep[0])
+    frames = []
+    start = 0.0
+    for i, rate in enumerate([0.01, 0.05, 0.1, 0.2], start=1):
+        time = start + np.arange(1, len(sweep) + 1) * dv / rate
+        start = time[-1]
+        frames.append(
+            pd.DataFrame(
+                {
+                    "Unix Time / s": time,
+                    "Set Voltage / V": sweep,
+                    "Voltage / V": sweep,
+                    "Current / A": capacitance_F * rate * np.sign(step),
+                    "Cycle Count / 1": i,
+                    "Step Count / 1": i + 1,
+                }
+            )
+        )
+
+    df, cv_df, capacitance_mF = cv_module.analyse(pd.concat(frames, ignore_index=True))
+
+    assert len(cv_df) == 4
+    assert capacitance_mF == pytest.approx(capacitance_F * 1000)
+    assert df["Voltage / V"].min() == pytest.approx(0)
+    assert df["Voltage / V"].max() == pytest.approx(1)
+    assert (df["Current / A"] != 0).all()
 
 
 def test_analyse_sample_passes_cv_config_to_cv_analyse(
@@ -2304,9 +2336,7 @@ def test_analyse_sample_passes_cv_config_to_cv_analyse(
     sample.mkdir()
     (sample / "sample_CVApre_A.mpr").write_text("x")
     (sample / "sample_CVApost_A.mpr").write_text("x")
-    (sample / "pyflowbatt.toml").write_text(
-        "[cv]\nv_min = 0.1\nv_max = 0.5\nv_med = 0.3\nv_range = 0.01\n"
-    )
+    (sample / "pyflowbatt.toml").write_text("[cv]\nv_med = 0.3\nv_range = 0.01\n")
 
     captured_kwargs: list[dict] = []
 
@@ -2329,8 +2359,8 @@ def test_analyse_sample_passes_cv_config_to_cv_analyse(
     analysis_module.analyse_sample(sample, save_format=None, config=config)
 
     assert captured_kwargs == [
-        {"v_min": 0.1, "v_max": 0.5, "v_med": 0.3, "v_range": 0.01, "min_r2": 0.8},
-        {"v_min": 0.1, "v_max": 0.5, "v_med": 0.3, "v_range": 0.01, "min_r2": 0.8},
+        {"v_med": 0.3, "v_range": 0.01, "min_r2": 0.8},
+        {"v_med": 0.3, "v_range": 0.01, "min_r2": 0.8},
     ]
 
 
@@ -3165,7 +3195,7 @@ def test_template_every_single_hash_line_uncomments_to_valid_toml(
         config = PyFlowBattConfig.load(sample_dir, home=tmp_path / "home")
     assert caplog.records == []
     assert config.eis_model == "L0-R0-(R1,CPE1)-(R2,CPE2)"
-    assert config.cv_v_max == 0.6
+    assert config.cv_v_med == 0.5
 
 
 def test_bad_toml_error_names_file_and_line(tmp_path: Path) -> None:
@@ -3234,8 +3264,8 @@ def test_toml_with_bom_loads(tmp_path: Path) -> None:
             "Ignoring model at the top level ({path}, line 2): it belongs under [eis]",
         ),
         (
-            '[eis]\nmodel = "R0"\n\n# [cv]\nv_min = 0.1\n',
-            "Ignoring v_min in [eis] ({path}, line 5): it belongs under [cv]",
+            '[eis]\nmodel = "R0"\n\n# [cv]\nv_med = 0.1\n',
+            "Ignoring v_med in [eis] ({path}, line 5): it belongs under [cv]",
         ),
         (
             "[cv]\nmin_r2 = 0.5\narea_cm2 = 3\n",
@@ -3264,7 +3294,7 @@ def test_misplaced_setting_warns_with_line(
 
     assert [r.getMessage() for r in caplog.records if expected.format(path=toml) in r.getMessage()]
     assert config.area_cm2 is None
-    assert config.cv_v_min == 0.4004
+    assert config.cv_v_med == 0.5
     assert config.eis_summary_params == ["R0.r", "R1.r", "R2.r"]
     assert config.eis_tag_patterns in ({}, {"pre": ["*_02_*"]})
 

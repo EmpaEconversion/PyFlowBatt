@@ -123,8 +123,6 @@ _TECHNIQUE_KEYS: dict[str, str] = {
 }
 
 _CV_KEYS: dict[str, str] = {
-    "v_min": "cv_v_min",
-    "v_max": "cv_v_max",
     "v_med": "cv_v_med",
     "v_range": "cv_v_range",
     "min_r2": "cv_min_r2",
@@ -229,7 +227,7 @@ def _warn_home_ignored(home_config: Path) -> None:
 
 
 def _toml_key(key: str) -> str:
-    """Format a key as TOML, quoted only when it is not a bare key like v_max."""
+    """Format a key as TOML, quoted only when it is not a bare key like v_med."""
     return key if _TOML_BARE_KEY_RE.match(key) else json.dumps(key)
 
 
@@ -280,8 +278,6 @@ class PyFlowBattConfig:
         max_fit_error = 0.1  # fit-quality gate above which parameters aren't reported
 
         [cv]
-        v_min = 0.4     # voltage window used to plot
-        v_max = 0.6
         v_med = 0.5     # midpoint and range sampled to get currents from sweeps
         v_range = 0.02  # v_med +- v_range sampled
         min_r2 = 0.8    # fit-quality gate below which capacitance isn't reported
@@ -316,8 +312,6 @@ class PyFlowBattConfig:
     area_cm2: float | None = None  # None lets BattINFO/default resolve it
     assembled_resistance_ohm: float | None = None  # None lets BattINFO/default resolve it
     # [cv] table settings; defaults match pyflowbatt.cv.analyse's own defaults
-    cv_v_min: float = 0.4004
-    cv_v_max: float = 0.6
     cv_v_med: float = 0.5
     cv_v_range: float = 0.02
     cv_min_r2: float = 0.8  # fit-quality gate below which CV capacitance isn't reported
@@ -643,8 +637,6 @@ TEMPLATE_TOML = """\
 
 ## --- CV analysis parameters ---
 # [cv]
-# v_min = 0.4004   # voltage window used to compute scan rate
-# v_max = 0.6
 # v_med = 0.5      # midpoint voltage sampled for up/downsweep current
 # v_range = 0.02   # v_med +- v_range sampled
 # min_r2 = 0.8     # fit-quality gate below which capacitance isn't reported

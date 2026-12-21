@@ -45,8 +45,6 @@ def _get_capacitance_from_cv(cv_df: pd.DataFrame) -> tuple[float, float, float]:
 
 def analyse(
     df: pd.DataFrame,
-    v_min: float = 0.4004,
-    v_max: float = 0.6,
     v_med: float = 0.5,
     v_range: float = 0.02,
     min_r2: float = MIN_R2,
@@ -62,12 +60,7 @@ def analyse(
     df["CV Cycle / 1"] = 0
     full_mask = np.zeros_like(df["Voltage / V"], dtype=bool)
     for group, _gdf in df.groupby("Cycle Count / 1"):
-        mask = (
-            (df["Cycle Count / 1"] == group)
-            & (df[v_col] > v_min)
-            & (df[v_col] < v_max)
-            & (rate != 0)
-        )
+        mask = (df["Cycle Count / 1"] == group) & (rate != 0)
         full_mask = full_mask | mask
         if sum(mask) < 10:
             continue  # Not enough points
