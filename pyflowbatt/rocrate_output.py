@@ -299,10 +299,10 @@ def write_rocrate(
         rel_sample = _rel(sample_folder, root_folder)
 
         fcid = fcids_by_sample_folder.get(sample_folder) if fcids_by_sample_folder else None
-        sample_props: dict = {
-            "name": sample_id,
-            "description": f"Electrochemical cell measurements: {sample_folder.name}",
-        }
+        description = f"Electrochemical cell measurements: {sample_folder.name}"
+        if config and config.note:
+            description += f". Note: {config.note}"
+        sample_props: dict = {"name": sample_id, "description": description}
         if fcid:
             sample_props["identifier"] = fcid
         sample_dataset = crate.add_dataset(dest_path=rel_sample + "/", properties=sample_props)

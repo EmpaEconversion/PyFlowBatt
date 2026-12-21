@@ -134,6 +134,7 @@ _SECTION_KEYS: dict[str, set[str]] = {
     "": {
         "sample_name",
         "sample_name_pattern",
+        "note",
         "extensions",
         "extra_extensions",
         "lsv_threshold",
@@ -240,7 +241,7 @@ def _toml_value(value: object) -> str:
     if isinstance(value, list):
         return "[" + ", ".join(_toml_value(v) for v in value) + "]"
     # JSON string escapes are valid in TOML basic strings
-    return json.dumps(value)
+    return json.dumps(value, ensure_ascii=False)
 
 
 @dataclass
@@ -253,6 +254,7 @@ class PyFlowBattConfig:
 
         sample_name = "daves-new-sample-01"    # hard-code an explicit sample name
         sample_name_pattern = "^[A-Z]+-\\d+$"  # or a custom regex, if not hard-coded
+        note = "Cycle 38 has missing data."     # added to the metadata
 
         extra_extensions = [".mgr"]
         # or fully replace the extension list:
@@ -308,6 +310,7 @@ class PyFlowBattConfig:
     eis_max_fit_error: float = 0.1  # RMS fit error relative to |Z| above which EIS isn't reported
     sample_name_pattern: str = r"^\d+_.+_.+$"
     sample_name: str | None = None  # overrides pattern entirely
+    note: str | None = None  # remark about the sample's data, added to the metadata
     lsv_threshold: int = 8  # numeric cutoff for pre/post when only one LSV file is found
     area_cm2: float | None = None  # None lets BattINFO/default resolve it
     assembled_resistance_ohm: float | None = None  # None lets BattINFO/default resolve it
@@ -388,6 +391,7 @@ class PyFlowBattConfig:
         for key in (
             "sample_name",
             "sample_name_pattern",
+            "note",
             "extensions",
             "lsv_threshold",
             "area_cm2",
@@ -554,6 +558,12 @@ class PyFlowBattConfig:
             else:
                 logger.warning("Ignoring bad sample_name_pattern in %s (expected string)", path)
 
+        if "note" in data:
+            if isinstance(data["note"], str):
+                self.note = data["note"].strip() or None
+            else:
+                logger.warning("Ignoring bad note in %s (expected string)", path)
+
 
 TEMPLATE_TOML = """\
 ## pyflowbatt.toml: optional PyFlowBatt configuration.
@@ -576,6 +586,10 @@ TEMPLATE_TOML = """\
 ## --- Sample name (default: reads from battinfo, otherwise uses folder name) ---
 # sample_name = "daves-new-sample-01"      # hard-code an explicit sample name
 # sample_name_pattern = "^[A-Z]+-\\\\d+$"  # or a custom regex, if not hard-coded
+
+## --- Note about data, e.g. a problem during the measurement ---
+## Added to the sample's BattINFO metadata and the RO-Crate.
+# note = "Cycle 38 has missing data."
 
 ## --- File extensions searched for technique files ---
 # extra_extensions = [".mgr"]      # add extra extensions to the default [".mpr"]

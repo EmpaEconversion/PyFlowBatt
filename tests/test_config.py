@@ -1654,6 +1654,73 @@ def test_resolved_toml_reproduces_settings_despite_other_home_config(tmp_path: P
     assert "area_cm2 = 3.0" in resolved
 
 
+NOTE = '⚠ Cycle 38 "efficiency" may be wrong.\nEfficiencies ≥ 100% are not valid.'
+
+
+def test_note_survives_resolved_toml(tmp_path: Path) -> None:
+    """A note with quotes, line breaks and symbols is unchanged in the settings in the zip."""
+    folder = tmp_path / "sample_01"
+    folder.mkdir()
+    (folder / "pyflowbatt.toml").write_text(f"note = '''\n{NOTE}\n'''\n", encoding="utf-8")
+    config = PyFlowBattConfig.load(folder, home=tmp_path / "home")
+    assert config.note == NOTE
+
+    (folder / "pyflowbatt.toml").write_text(config.to_resolved_toml(), encoding="utf-8")
+    assert PyFlowBattConfig.load(folder, home=tmp_path / "home").note == NOTE
+
+
+@pytest.mark.parametrize(("text", "n_warnings"), [("note = 5", 1), ('note = "  "', 0), ("", 0)])
+def test_note_bad_or_empty_is_none(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture, text: str, n_warnings: int
+) -> None:
+    """A note that isn't text is ignored with a warning, and an empty one is no note."""
+    (tmp_path / "pyflowbatt.toml").write_text(text)
+    with caplog.at_level("WARNING", logger="pyflowbatt"):
+        config = PyFlowBattConfig.load(tmp_path, home=tmp_path / "home")
+    assert config.note is None
+    assert len(caplog.records) == n_warnings
+
+
+def test_note_is_written_to_metadata(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A sample's note is in BattINFO, the RO-Crate and the pyflowbatt toml in the zip."""
+    from pyflowbatt import analysis as analysis_module
+
+    def fake_convert(file: Path) -> dict:
+        jsonld = _fake_convert(file)
+        name = file.parent.name
+        jsonld |= {"schema:productID": name, "schema:name": name}
+        return jsonld
+
+    monkeypatch.setattr(Path, "home", lambda: tmp_path / "home")
+    monkeypatch.setattr(analysis_module, "convert_excel_to_jsonld", fake_convert)
+    root = tmp_path / "project"
+    for name in ("sample_01", "sample_02"):
+        sample = _write_synthetic_sample(root / name)
+        (sample / "metadata.xlsx").write_text("x")
+    (root / "sample_02" / "pyflowbatt.toml").write_text(
+        f"note = {json.dumps(NOTE, ensure_ascii=False)}", encoding="utf-8"
+    )
+
+    analysis_module.analyse_all_samples(root, save_format=None, zip_output=True)
+
+    outputs = [
+        json.loads(next((root / name).glob("metadata.*.json")).read_text(encoding="utf-8"))[
+            "hasOutput"
+        ]
+        for name in ("sample_01", "sample_02")
+    ]
+    assert "rdfs:comment" not in outputs[0]
+    assert outputs[1]["rdfs:comment"] == [NOTE]
+
+    with zipfile.ZipFile(tmp_path / "project.zip") as zf:
+        graph = json.loads(zf.read("ro-crate-metadata.json"))["@graph"]
+        zf.extractall(tmp_path / "unpacked")
+    assert PyFlowBattConfig.load(tmp_path / "unpacked" / "sample_02").note == NOTE
+    descriptions = {e["@id"]: e.get("description") for e in graph}
+    assert descriptions["sample_01/"] == "Electrochemical cell measurements: sample_01"
+    assert descriptions["sample_02/"].endswith(f"sample_02. Note: {NOTE}")
+
+
 def test_find_included_files_stays_inside_folder(
     tmp_path: Path, caplog: pytest.LogCaptureFixture
 ) -> None:
