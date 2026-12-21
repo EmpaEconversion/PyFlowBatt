@@ -1390,6 +1390,122 @@ def test_write_rocrate_root_defaults_without_dataset_details(tmp_path: Path) -> 
     assert "identifier" not in root
 
 
+EMPA = {
+    "@type": "schema:ResearchOrganization",
+    "@id": "http://www.wikidata.org/entity/Q683116",
+    "schema:name": "Empa",
+}
+PAPER_DOI = "https://doi.org/10.1000/example"
+
+
+def _output_with_publication(figure: str, **terms: object) -> dict:
+    """BattINFO document with authors, publisher and publication, as analyse_sample writes it."""
+    return {
+        "hasOutput": {
+            "dcterms:creator": [
+                {
+                    "@type": "schema:Person",
+                    "@id": "https://orcid.org/0000-0000-0000-0001",
+                    "schema:name": "Author One",
+                    "schema:affiliation": EMPA,
+                },
+                {
+                    "@type": "schema:Person",
+                    "schema:name": "Author Two",
+                    "schema:affiliation": [
+                        EMPA,
+                        {"@type": "schema:ResearchOrganization", "schema:name": "ETH Zurich"},
+                    ],
+                },
+            ],
+            "dcterms:publisher": EMPA,
+            "schema:citation": "One and Two, A paper (2026)",
+            "schema:associatedMedia": {"@id": PAPER_DOI, "rdfs:label": figure},
+            **terms,
+        }
+    }
+
+
+def test_write_rocrate_author_publisher_citation(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    """Authors, publisher and publication become linked entities, shared ones only once."""
+    from pyflowbatt.rocrate_output import agreed_dataset_details, write_rocrate
+
+    docs = [_output_with_publication("Fig. 1"), _output_with_publication("Fig. 2")]
+    with caplog.at_level("WARNING", logger="pyflowbatt"):
+        details = agreed_dataset_details(docs)
+    assert not caplog.records
+    write_rocrate(tmp_path, [], {}, dataset_details=details)
+
+    crate = json.loads((tmp_path / "ro-crate-metadata.json").read_text(encoding="utf-8"))
+    ids = [e["@id"] for e in crate["@graph"]]
+    assert len(ids) == len(set(ids))
+    entities = {e["@id"]: e for e in crate["@graph"]}
+    root = entities["./"]
+    assert root["author"] == [
+        {"@id": "https://orcid.org/0000-0000-0000-0001"},
+        {"@id": "#Author%20Two"},
+    ]
+    assert root["publisher"] == {"@id": EMPA["@id"]}
+    assert root["citation"] == {"@id": PAPER_DOI}
+    assert entities["https://orcid.org/0000-0000-0000-0001"] == {
+        "@id": "https://orcid.org/0000-0000-0000-0001",
+        "@type": "Person",
+        "name": "Author One",
+        "affiliation": {"@id": EMPA["@id"]},
+    }
+    assert entities["#Author%20Two"]["affiliation"] == [
+        {"@id": EMPA["@id"]},
+        {"@id": "#ETH%20Zurich"},
+    ]
+    assert entities[EMPA["@id"]] == {
+        "@id": EMPA["@id"],
+        "@type": "Organization",
+        "name": "Empa",
+    }
+    assert entities[PAPER_DOI] == {
+        "@id": PAPER_DOI,
+        "@type": "ScholarlyArticle",
+        "name": "One and Two, A paper (2026)",
+    }
+
+
+def test_agreed_dataset_details_drops_conflicting_authors(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """Samples with different authors give no crate author and warn."""
+    from pyflowbatt.rocrate_output import agreed_dataset_details
+
+    other = {"@type": "schema:Person", "schema:name": "Author Three"}
+    docs = [
+        _output_with_publication("Fig. 1"),
+        _output_with_publication("Fig. 2", **{"dcterms:creator": other}),
+    ]
+    with caplog.at_level("WARNING", logger="pyflowbatt"):
+        details = agreed_dataset_details(docs)
+
+    assert "author" not in details
+    assert details["publisher"] == EMPA
+    messages = [r.getMessage() for r in caplog.records]
+    assert len(messages) == 1
+    assert "[['Author One', 'Author Two'], ['Author Three']]" in messages[0]
+
+
+def test_write_rocrate_citation_without_doi(tmp_path: Path) -> None:
+    """A citation string alone still gives a ScholarlyArticle with a local identifier."""
+    from pyflowbatt.rocrate_output import agreed_dataset_details, write_rocrate
+
+    details = agreed_dataset_details([{"hasOutput": {"schema:citation": "Cite me"}}])
+    write_rocrate(tmp_path, [], {}, dataset_details=details)
+
+    crate = json.loads((tmp_path / "ro-crate-metadata.json").read_text(encoding="utf-8"))
+    entities = {e["@id"]: e for e in crate["@graph"]}
+    assert entities["./"]["citation"] == {"@id": "#publication"}
+    assert entities["#publication"]["@type"] == "ScholarlyArticle"
+    assert entities["#publication"]["name"] == "Cite me"
+
+
 def test_analyse_all_samples_rocrate_root_from_battinfo(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
