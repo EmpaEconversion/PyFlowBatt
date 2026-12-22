@@ -628,6 +628,16 @@ def add_fcid_output(
     }
 
 
+def add_note(note: str) -> dict:
+    """Add a remark about the data to output section of json-ld output."""
+    return {
+        "@type": "BatteryTest",
+        "hasOutput": {
+            "rdfs:comment": [note],
+        },
+    }
+
+
 def zenodo_record_id(zenodo_url: str) -> str:
     """Extract the numeric Zenodo record ID from a Zenodo DOI or record page URL.
 

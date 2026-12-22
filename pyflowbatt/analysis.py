@@ -1135,6 +1135,10 @@ def analyse_sample(
 
     if battinfo_json is not None:
         with reporter.task("Metadata"):
+            if config.note:
+                battinfo_json = battinfo.merge_jsonld_on_type(
+                    [battinfo_json, battinfo.add_note(config.note)]
+                )
 
             def describe(rel: str, default: str | None) -> str | None:
                 """Prefer the BattINFO sheet's description of a file over pyflowbatt's."""
